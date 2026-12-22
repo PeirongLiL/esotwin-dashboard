@@ -22,17 +22,14 @@ const paths={
  pulse:'M2 12h5l3-8 4 16 3-8h5'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
-const nav={home:'项目总览',route:'研究路线',board:'任务看板',lab:'实验记录',folder:'资料索引'};
+const nav={home:'研究全貌',route:'分块工作',board:'任务看板',lab:'实验记录',folder:'资料索引'};
 const lanes={now:'现在做',next:'接下来做',later:'以后探索',done:'已完成'};
-const colors=['#12b29a','#5688e9','#dce4ee'];
-const status=['已完成','验证中','待开展'];
-const T=DATA.tasks,S=DATA.stages,D=DATA.docs;
+const T=DATA.tasks,S=DATA.tracks,D=DATA.docs;
 const docs=new Map(D.map(d=>[d.id,d])),tasks=new Map(T.map(t=>[t.id,t]));
 const list=k=>T.filter(t=>t.lane===k);
 const panel=$('#panel'),lookup=$('#lookup');
 const local=location.protocol==='file:';
 const tag=k=>'<span class="tag '+k+'">'+(k==='done'?icon('check'):'')+lanes[k]+'</span>';
-const badge=s=>'<span class="tag badge'+status.indexOf(s)+'">'+s+'</span>';
 function ico(m){
  const [n,k]=({EsoSeg:[2,'seg'],EsoPlan:[1,'plan'],EsoSurv:[3,'pulse'],EsoSynth:[0,'route'],'数据':[4,'folder'],'联合训练':[2,'lab']})[m]||[0,'file'];
  return '<span class="ico m'+n+'">'+icon(k)+'</span>'
@@ -43,29 +40,49 @@ $('.sidefoot span').textContent=local?'本地副本':'研究看板';
 $('#find').innerHTML=icon('search')+'<span>搜索项目</span><kbd>⌘ K</kbd>';
 const head=(title,link,text)=>'<div class="head"><h2>'+title+'</h2><a href="#'+link+'">'+text+'</a></div>';
 const title=k=>'<div class="title"><h1>'+nav[k]+'</h1><span class="meta">'+icon('date')+'更新于 '+DATA.date.replaceAll('-','.')+'</span></div>';
-function progress(){
- const counts=status.map(k=>S.filter(s=>s.status===k).length);
- let a=0;
- const gradient=counts.map((n,i)=>{const b=a;a+=360*n/S.length;return n?colors[i]+' '+b+'deg '+(a-2)+'deg,white '+(a-2)+'deg '+a+'deg':''}).filter(Boolean).join(',');
- return '<section class="card progress">'+head('研究进度','route','查看路线')+'<div class="stats"><div class="plot"><div class="donut" style="background:conic-gradient('+gradient+')" aria-hidden="true"><div><strong>'+S.length+'</strong>研究阶段</div></div><div>'+status.map((s,i)=>'<a class="legend" href="#route/'+i+'"><i style="background:'+colors[i]+'"></i>'+s+'<b>'+counts[i]+'</b></a>').join('')+'</div></div><p class="footnote">'+esc(DATA.finding)+'</p></div></section>'
-}
 const row=t=>'<button class="row" data-task="'+t.id+'">'+ico(t.module)+'<span class="grow"><h3>'+esc(t.title)+'</h3><div class="sub">'+esc(t.summary)+'</div></span><span class="sub">'+esc(t.module)+'</span>'+tag(t.lane)+'<time>'+t.date+'</time></button>';
 const rows=arr=>'<div class="rows data">'+(arr.map(row).join('')||'<div class="empty">暂无记录</div>')+'</div>';
+const byKey=id=>S.find(s=>s.key===id);
+const selected=(k,t)=>t.track===k||t.related.includes(k);
+const keysForMap={base:'folder',response:'seg',outcome:'pulse',options:'plan',compare:'route'};
 function home(){
- const t=list('now')[0],c=DATA.cohort;
- return '<section class="hero"><canvas aria-hidden="true"></canvas><div class="eyebrow">'+icon('target')+'研究目标</div><h2>食管癌数字孪生</h2><p>'+esc(DATA.goal)+'</p><div class="cohort">'+[c.reduce((a,b)=>a+b,0),...c].map((v,i)=>'<span>'+['总队列','训练集','验证集','内部留出'][i]+'<b>'+v+'</b></span>').join('')+'</div></section>'+
- '<div class="grid"><section class="card">'+head('当前任务','board','全部任务')+(t?'<button class="focus" data-task="'+t.id+'"><div class="inline">'+icon('target')+'现在做</div><h3>'+esc(t.title)+'</h3><div class="sub">'+esc(t.summary)+'</div></button>':'<div class="empty">本轮任务已完成</div>')+
- '<div class="rows compact">'+list('next').map(n=>'<button class="row" data-task="'+n.id+'">'+tag('next')+'<span class="grow">'+esc(n.title)+'</span><span class="sub">'+esc(n.module)+'</span></button>').join('')+'</div></section>'+progress()+'</div>'+
- '<section class="card">'+head('近期完成','lab','全部记录')+rows(list('done').slice(0,4))+'</section>'
+
+ const node=s=>`<a class="node ${s.key}" href="#route/${s.key}">
+ <span class="role">${esc(s.role)}</span><h3>${icon(keysForMap[s.key])}${esc(s.name)}</h3><p>${esc(s.short)}</p></a>`;
+ const action=t=>`<button class="row" data-task="${t.id}">${tag(t.lane)}<span class="grow">${esc(t.title)}</span><span class="sub">${esc(byKey(t.track).name)}</span></button>`;
+ return `<section class="hero mission"><canvas aria-hidden="true"></canvas>
+ <div class="eyebrow">食管癌数字孪生 · 研究目标</div>
+ <h2>${esc(DATA.question)}</h2><p>${esc(DATA.goal)}</p></section>
+ <section class="card overview">
+ ${head('五块工作如何衔接','route','查看各块任务')}
+ <div class="map"><i class="fork"></i><i class="join"></i><i class="bridge"></i>${S.map(node).join('')}</div>
+ <p class="context">${esc(DATA.logic)}</p></section>
+ <div class="grid priorities"><section class="card">${head('下一步怎么做','board','任务看板')}
+ <div class="rows compact">${[...list('now'),...list('next')].map(action).join('')}</div></section>
+ <section class="card why"><h2>现在能得出什么结论？</h2><p>${esc(DATA.finding)}</p><p>${esc(DATA.priority)}</p></section></div>`;
+}
+function route(key){
+ const s=byKey(key)||S[0],rel=T.filter(t=>selected(s.key,t));
+ const section=(label,content)=>'<section class="slice"><h3>'+label+'</h3>'+content+'</section>';
+ const associated=(done)=>rel.filter(t=>(t.lane==='done')===done).map(t=>`<button class="row" data-task="${t.id}">${tag(t.lane)}<span class="grow">${esc(t.title)}</span><span class="sub">${esc(t.module)}</span></button>`).join('');
+ const c=DATA.cohort;
+ return tabs(S.map(x=>[x.key,x.name]),s.key)+
+ `<section class="card track">
+ <div class="trackTitle"><span class="role">${esc(s.role)}　/　${esc(s.tool)}</span><h2>${esc(s.question)}</h2></div>
+ <div class="parts"><div>
+ ${section('已有证据',`<p>${esc(s.progress)}</p>`)}
+ ${section('当前问题',`<p>${esc(s.issue)}</p>`)}
+ </div><div>${section('要做的事','<ol>'+s.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>')}</div></div>
+ <div class="result">${section('交付物','<p>'+esc(s.output)+'</p>')}${section('如何决定下一步','<p>'+esc(s.decision)+'</p>')}</div></section>
+ <div class="grid rel"><section class="card"><div class="head"><h2>待办与验收条件</h2></div><div class="rows">${associated(false)||'<p>暂无待办</p>'}</div></section>
+ <section class="card"><div class="head"><h2>已完成与证据</h2></div><div class="rows">${associated(true)||'<p>暂无完成记录</p>'}</div></section></div>
+ <details class="card references"><summary>相关资料 · ${s.docs.length} 份</summary>${s.docs.map(id=>doc(docs.get(id))).join('')}</details>
+ <p class="sub caution">共 ${c.reduce((a,b)=>a+b,0)} 人，训练 ${c[0]} 人、验证 ${c[1]} 人、内部留出 ${c[2]} 人。留出人群有历史模型接触。工作顺序与补充对照为建议，原研究设计见主计划。</p>`;
 }
 function tabs(values,key){
  return '<div class="tabs">'+values.map(([id,label,count])=>'<button data-filter="'+esc(id)+'" class="'+(id===key?'sel':'')+'" aria-pressed="'+(id===key)+'">'+esc(label)+(count==null?'':'<span>'+count+'</span>')+'</button>').join('')+'</div>'
 }
-const info=(a,b)=>'<div class="info card"><h3>'+esc(a)+'</h3><p>'+esc(b)+'</p></div>';
-function route(key){
- return info(DATA.question,DATA.finding)+tabs([['all','全部阶段'],...status.map((s,i)=>[String(i),s])],key)+'<section class="card rows">'+S.filter(s=>key==='all'||s.status===status[+key]).map(s=>'<button class="row" data-stage="'+esc(s.key)+'">'+ico(s.key)+'<div class="grow"><h3>'+esc(s.name)+'　<span class="sub">'+esc(s.key)+'</span></h3><p class="sub">'+esc(s.detail)+'</p></div>'+badge(s.status)+'</button>').join('')+'</section>'
-}
-const tile=t=>'<button class="tile card" data-task="'+t.id+'"><div class="pair">'+esc(t.module)+(t.date?'<time>'+t.date+'</time>':icon('file'))+'</div><div><h3>'+esc(t.title)+'</h3><p class="sub">'+esc(t.summary)+'</p></div></button>';
+const tile=t=>'<button class="tile card" data-task="'+t.id+'"><div class="pair">'+esc(byKey(t.track).name)+(t.date?'<time>'+t.date+'</time>':icon('file'))+'</div><div><h3>'+esc(t.title)+'</h3><p class="sub">'+esc(t.summary)+'</p></div></button>';
 function board(key){
  const keys=Object.keys(lanes);
  return tabs([['all','全部',T.length],...keys.map(k=>[k,lanes[k],list(k).length])],key)+
@@ -87,7 +104,7 @@ function draw(){
  let [k,v='all']=location.hash.slice(1).split('/');
  if(!Object.hasOwn(nav,k)) k='home';
  page=k;
- $('nav').innerHTML=Object.entries(nav).map(([id,n],i)=>(i===0?'<label>工作区</label>':i===3?'<label>研究资料</label>':'')+'<a href="#'+id+'" '+(k===id?'class="active" aria-current="page"':'')+'>'+icon(id)+n+'</a>').join('');
+ $('nav').innerHTML=Object.entries(nav).map(([id,n],i)=>(i===0?'<label>研究工作</label>':i===3?'<label>研究资料</label>':'')+'<a href="#'+id+'" '+(k===id?'class="active" aria-current="page"':'')+'>'+icon(id)+n+'</a>').join('');
  $('#main').innerHTML=title(k)+({home,route,board,lab,folder})[k](decodeURIComponent(v));
  document.title=nav[k]+' · EsoTwin';
  if(k==='home'&&window.drawScan)window.drawScan();
@@ -104,10 +121,9 @@ function detail(type,id,back=false){
  textToCopy='请先读项目看板，推进「'+t.title+'」。'+t.detail+' 相关材料见 '+t.docs.map(i=>docs.get(i).path||docs.get(i).title).join('、')+'。结束后更新项目记录和网站，说明结论、证据与下一步。';
  html='<div class="pair">'+tag(t.lane)+'<span class="sub">'+esc(t.module)+'　'+t.date+'</span></div><h2>'+esc(t.title)+'</h2><p>'+esc(t.summary)+'</p>'+
  (t.metrics.length?'<div class="metrics">'+t.metrics.map(([k,v])=>'<div class="pair"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>':'')+
- '<h3>'+(done?'实验结论与限制':'验收条件')+'</h3><p>'+esc(t.detail)+'</p>'+(done?'':copyButton('复制给 Codex','primary'))+docsFor(t.docs)
+ '<a class="trackLink" href="#route/'+t.track+'">'+icon('route')+'所属工作 · '+esc(byKey(t.track).name)+'</a><h3>'+(done?'实验结论与限制':'验收条件')+'</h3><p>'+esc(t.detail)+'</p>'+(done?'':copyButton('复制给 Codex','primary'))+docsFor(t.docs)
  }else if(type==='stage'){
- const s=S.find(x=>x.key===id);label='研究阶段';
- html=badge(s.status)+'<h2>'+esc(s.name)+'</h2><p>'+esc(s.detail)+'</p><h3>相关任务与记录</h3>'+T.filter(x=>x.module===id).map(t=>'<button class="row" data-task="'+t.id+'"><span class="grow">'+esc(t.title)+'</span>'+tag(t.lane)+'</button>').join('')
+ panel.close();location.hash='route/'+id;return;
  }else{
  const d=docs.get(id);label='资料详情';textToCopy=d.path||d.title+' · '+d.note;
  html='<div class="tag">'+esc(d.group)+'</div><h2>'+esc(d.title)+'</h2><p>'+esc(d.note)+'</p>'+(local&&d.path?'<h3>项目内路径</h3><code class="path">'+esc(d.path)+'</code><div class="inline" style="gap:12px">'+copyButton('复制相对路径')+'<a class="copy primary" target="_blank" rel="noopener" href="../../../'+encodeURI(d.path)+'">打开原件</a></div>':copyButton('复制资料摘要'))+'<h3>关联记录</h3>'+(T.filter(t=>t.docs.includes(id)).map(t=>'<button data-task="'+t.id+'" class="row"><span class="grow">'+esc(t.title)+'</span>'+tag(t.lane)+'</button>').join('')||'<p>参见资料索引</p>')
@@ -122,7 +138,7 @@ function search(){
  const input=lookup.querySelector('input');
  input.oninput=()=>{
  const q=input.value.trim().toLowerCase();
- const found=[...T.map(t=>[t,'task',lanes[t.lane]]),...D.map(d=>[d,'doc',d.group]),...S.map(s=>[s,'stage','研究阶段'])].filter(([x,k,n])=>(JSON.stringify(x)+n).toLowerCase().includes(q));
+ const found=[...T.map(t=>[t,'task',lanes[t.lane]]),...D.map(d=>[d,'doc',d.group]),...S.map(s=>[s,'stage','分块工作'])].filter(([x,k,n])=>(JSON.stringify(x)+n).toLowerCase().includes(q));
  $('#results').innerHTML=found.map(([x,k,n])=>'<button data-'+k+'="'+esc(x.id||x.key)+'" class="row"><div class="grow">'+esc(x.title||x.name)+'</div><span>'+esc(n)+'</span></button>').join('')||'<div class="empty">没有找到记录，试试模块名或指标名。</div>'
  };input.oninput();input.focus();
  input.onkeydown=e=>{if(e.key==='Enter')$('#results button')?.click()}
@@ -132,6 +148,7 @@ $('#shade').onclick=()=>document.body.classList.remove('menu');
 $('#find').onclick=search;
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search()}if(e.key==='Escape')document.body.classList.remove('menu')});
 document.addEventListener('click',async e=>{
+ if(e.target.closest('.trackLink'))panel.close();
  if(e.target.closest('nav a'))document.body.classList.remove('menu');
  if(e.target instanceof HTMLDialogElement){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
  let b=e.target.closest('button');if(!b)return;const d=b.dataset;
