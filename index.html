@@ -5,45 +5,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>食管癌数字孪生 · 工作记录</title>
+<title>Taskflow · 食管癌数字孪生</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=7e0ea8d607">
+<link rel="stylesheet" href="style.css?v=232685ec73">
 <script defer src="data.js?v=94d3bec9cd"></script>
-<script defer src="app.js?v=fdf133e626"></script>
+<script defer src="app.js?v=fdd00caec3"></script>
 </head>
 <body>
-<main>
-<header>
-<h1><img src="mark.svg" alt="" width="28" height="28">食管癌数字孪生<span>工作记录</span></h1>
-<div class="actions"><button class="primary" id="new"><span aria-hidden="true">＋</span>新建记录</button><button id="more" title="回收站与备份" aria-label="更多操作">•••</button></div>
-</header>
-<div class="tools">
-<label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg><input type="search" id="search" placeholder="搜索记录" aria-label="搜索记录"></label>
-<select id="filter" aria-label="筛选优先级"><option value="">全部优先级</option><option value="now">高优先级</option><option value="next">中优先级</option><option value="later">低优先级</option></select>
-<button id="storage" title="查看保存方式和备份">保存在此浏览器</button>
-</div>
+
+<header><div class="wrap">
+<div class="brand"><img src="mark.svg" width="32" height="32" alt="">Taskflow</div>
+<button id="storage" title="回收站与备份">仅此浏览器</button>
+<button id="theme" title="切换深浅色" aria-label="切换深浅色"></button>
+<button id="more" title="回收站与备份" aria-label="回收站与备份">•••</button>
+<button class="primary" id="new" aria-label="新建任务">＋<span>新建任务</span></button>
+</div></header>
+<main class="wrap">
 <p id="warning" role="alert" hidden></p>
+<div class="top intro"><div><h1>食管癌数字孪生</h1><p id="dateText"></p></div><button id="seeds"></button></div>
+<div id="stats"></div>
+<div class="progress"><span>任务进度</span><progress max="100"></progress><b id="ratio"></b></div>
+<nav id="tabs" aria-label="任务视图"></nav>
+<div class="tools">
+<label class="search"><input type="search" id="search" placeholder="搜索任务、子任务或备注" aria-label="搜索任务"><kbd>/</kbd></label>
+<select id="filter" aria-label="筛选优先级"><option value="">全部优先级</option><option value="now">高优先级</option><option value="next">中优先级</option><option value="later">低优先级</option></select>
+<select id="category" aria-label="筛选分类"></select>
+<button id="cats" aria-label="管理分类" title="管理分类">分类</button>
+<select id="sort" aria-label="任务排序"><option value="priority">优先级排序</option><option value="date">截止日期</option><option value="recent">最近更新</option><option value="alpha">标题排序</option></select>
+</div>
+<div id="results" aria-live="polite"></div>
 <section id="todo"><h2>待完成 <span></span></h2><div class="items"></div></section>
 <section id="done"><h2>已完成 <span></span></h2><div class="items"></div></section>
+<div id="empty" hidden><h2>暂无任务</h2><button></button></div>
 </main>
+<dialog id="categories" aria-label="管理分类">
+<div class="top"><h2>管理分类</h2><button class="close" aria-label="关闭" data-close>×</button></div>
+<form id="catForm" class="entry"><input type="text" aria-label="新分类名称" maxlength="80" required placeholder="输入新分类名称"><button class="primary">添加分类</button></form>
+<p class="error" id="catError"></p><div id="catList"></div>
+</dialog>
+<dialog id="child" aria-label="编辑子任务">
+<form id="childForm">
+<div class="top"><h2>编辑子任务</h2><button type="button" class="close" aria-label="关闭" data-close>×</button></div>
+<label>子任务名称<input required maxlength="200" name="nameText"></label>
+<label>分类<input name="group" list="groups" maxlength="80" placeholder="默认跟随主任务，可输入新分类"></label>
+<div class="bottom"><button type="button" data-close>取消</button><button class="primary">保存</button></div>
+</form></dialog>
+<datalist id="groups"></datalist>
 <dialog id="editor" aria-labelledby="formTitle">
 <form id="form">
-<div class="top"><h2 id="formTitle">新建记录</h2><button type="button" class="close" aria-label="关闭" data-close>×</button></div>
+<div class="top"><h2 id="formTitle">新建任务</h2><button type="button" class="close" aria-label="关闭" data-close>×</button></div>
 <label>标题<input name="title" type="text" required maxlength="200" placeholder="要做什么？" autocomplete="off"></label>
 <div class="pair">
 <label>优先级<select name="level"><option value="now">高</option><option value="next">中</option><option value="later">低</option></select></label>
 <label>截止日期<input name="due" type="date" min="1900-01-01" max="9999-12-31"></label>
 </div>
+<label>分类<input name="module" list="groups" maxlength="80" autocomplete="off" placeholder="选择已有分类或直接输入新分类"></label>
+<div class="subeditor"><strong>子任务</strong><div id="drafts"></div><div class="entry"><input id="draft" aria-label="新子任务" maxlength="200" placeholder="输入子任务，按回车添加"><button type="button" id="addDraft">＋ 添加</button></div></div>
 <label>摘要<input name="summary" type="text" maxlength="600" placeholder="简要说明目标或结果（可选）"></label>
-<label>详细记录<textarea name="detail" rows="4" maxlength="30000" placeholder="步骤、实验结果、问题或下一步…"></textarea></label>
-<details id="extra"><summary>模块、指标与相关资料</summary>
-<label>所属模块<input name="module" type="text" maxlength="80" placeholder="例如 EsoSeg"></label>
+<label>详细记录<textarea name="detail" rows="3" maxlength="30000" placeholder="步骤、实验结果、问题或下一步…"></textarea></label>
+<details id="extra"><summary>指标与相关资料</summary>
+
 <label>指标（每行一项，用等号分隔）<textarea name="metrics" rows="2" maxlength="5000" placeholder="复查 Dice = 0.7531"></textarea></label>
 <fieldset><legend>关联资料</legend><div id="docOptions"></div></fieldset>
 </details>
 <div class="pair status"><label class="donecheck"><input name="completed" type="checkbox">已完成</label><label id="dateBox">完成日期<input type="date" name="finished" min="1900-01-01" max="9999-12-31"></label></div>
 <p class="error" id="formError" role="alert"></p>
-<div class="bottom"><button type="button" id="remove" class="red">删除记录</button><button type="button" data-close>取消</button><button class="primary" type="submit">保存</button></div>
+<div class="bottom"><button type="button" id="remove" class="red">删除任务</button><button type="button" data-close>取消</button><button class="primary" type="submit">保存</button></div>
 </form>
 </dialog>
 <dialog id="manage" aria-labelledby="manageTitle">
